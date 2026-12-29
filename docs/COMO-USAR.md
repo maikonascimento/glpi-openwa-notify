@@ -64,7 +64,7 @@ A instalação cria a tabela `glpi_plugin_openwanotify_queues` e a tarefa autom�
 | **Formato do JSON** | `OpenWA Gateway: {"chatId","text"}`. As outras opções existem para outros gateways. |
 | **Nome do header da chave** | `X-API-Key` |
 | **Chave da API** | Cole a chave. Depois de salva, o campo aparece vazio: deixar em branco mantém a chave atual. Para removê-la, marque **apagar chave**. |
-| **Timeout** | Tempo máximo de espera por envio, em segundos. |
+| **Timeout** | Tempo máximo de espera por envio, em segundos. O padrão é 30: o WhatsApp Web às vezes demora para responder. |
 | **Verificar certificado SSL** | Deixe marcado. Desmarque só se o OpenWA usar certificado autoassinado. |
 | **DDI padrão** | `55` para o Brasil. É adicionado a números com até 11 dígitos. |
 
@@ -127,9 +127,20 @@ Formatação do WhatsApp funciona nos modelos: `*negrito*`, `_itálico_`, `~risc
 **Teste e fila:**
 
 - **Enviar teste**: digite um número (ex.: `11988887777`) e clique. A mensagem de sucesso ou o erro do OpenWA aparece no topo da página.
-- **Fila**: contagem de mensagens pendentes, enviadas e que falharam.
+- **Fila**: contagem das mensagens em cada estado:
+
+  | Estado | Significado |
+  |---|---|
+  | **Pendentes** | Ainda não saíram. A tarefa automática tenta de novo a cada minuto, até 5 vezes. |
+  | **Enviando** | Um processo está enviando agora. Se ficar preso mais de 10 minutos, volta para pendente. |
+  | **Enviadas** | O OpenWA confirmou o envio. |
+  | **Incertas** | O OpenWA respondeu que a mensagem **pode ter saído**. Não são reenviadas sozinhas, para não duplicar: confira no WhatsApp. |
+  | **Falharam** | Esgotaram as 5 tentativas. |
+
 - **Processar pendentes agora**: força o envio da fila sem esperar a tarefa automática.
 - Abaixo do contador aparecem os **últimos erros**, com o destinatário e a resposta do OpenWA.
+
+**Sem mensagens duplicadas:** cada mensagem da fila vai ao OpenWA com um cabeçalho `Idempotency-Key` fixo. Se o plugin tentar de novo uma mensagem que já tinha saído (por exemplo, depois de um tempo esgotado), o OpenWA devolve a resposta do primeiro envio em vez de mandar outra vez. Além disso, cada linha da fila é reservada antes do envio, então o envio imediato, a tarefa automática e o botão **Processar pendentes agora** nunca enviam a mesma mensagem ao mesmo tempo.
 
 ## 7. Cadastro de telefones no GLPI
 
@@ -148,7 +159,7 @@ Números com até 11 dígitos recebem o DDI padrão. Números com `+` são usado
 
 ## 8. Tarefa automática (cron)
 
-A tarefa **sendqueue** (*Configurar → Ações automáticas*) roda a cada minuto. Ela reenvia mensagens que falharam (até 5 tentativas no total) e apaga da fila as mensagens enviadas há mais de 30 dias.
+A tarefa **sendqueue** (*Configurar → Ações automáticas*) roda a cada minuto. Ela reenvia as mensagens pendentes (até 5 tentativas no total), devolve para a fila as que ficaram presas em "enviando" e apaga da fila as mensagens enviadas há mais de 30 dias.
 
 Para ela rodar mesmo sem ninguém usando o GLPI, configure o cron do sistema:
 
@@ -186,6 +197,8 @@ Cada chamado ou acompanhamento gera uma linha como `ticket_add Ticket #42: 2 des
 | `HTTP 401: Invalid API key` | Chave errada ou desativada no OpenWA. Cole de novo e salve. |
 | `HTTP 403: API key not authorized for this session` | O **ID da sessão** está errado ou a chave não tem acesso a essa sessão. |
 | `HTTP 403` em um número específico | A chave tem lista de chats permitidos e o número/grupo não está nela. |
+| `HTTP 409: IDEMPOTENCY_OUTCOME_UNKNOWN` (mensagem **incerta**) | O OpenWA teve uma falha depois de entregar a mensagem ao WhatsApp. Confira no chat; o plugin não reenvia sozinho. |
+| `Tempo esgotado esperando o OpenWA` | O pedido chegou, mas a resposta demorou mais que o **Timeout**. A nova tentativa não duplica a mensagem. Se acontecer muito, aumente o Timeout. |
 | `HTTP 400: Session '...' is not active` | Sessão desconectada, ou foi usado o **nome** da sessão em vez do **ID**. |
 | `cURL: Connection timed out` | O servidor do GLPI não alcança a URL. Confira a porta (com proxy reverso, use só o domínio). |
 | Teste diz que enviou, mas nada chega | Confira o número. Em alguns DDDs a conta do WhatsApp foi criada sem o 9º dígito; teste também sem ele. |

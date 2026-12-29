@@ -53,6 +53,11 @@ function plugin_openwanotify_install()
         Config::setConfigurationValues('plugin:openwanotify', $missing);
     }
 
+    // 1.3.0: 10 s era pouco para o WhatsApp Web responder e causava reenvios
+    if (($current['timeout'] ?? null) === '10') {
+        Config::setConfigurationValues('plugin:openwanotify', ['timeout' => '30']);
+    }
+
     CronTask::register(
         'PluginOpenwanotifyNotifier',
         'sendqueue',

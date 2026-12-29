@@ -11,11 +11,21 @@ class PluginOpenwanotifyNotifier extends CommonDBTM
 {
     public const QUEUE_TABLE = 'glpi_plugin_openwanotify_queues';
 
-    public const STATUS_PENDING = 0;
-    public const STATUS_SENT    = 1;
-    public const STATUS_FAILED  = 2;
+    public const STATUS_PENDING   = 0;
+    public const STATUS_SENT      = 1;
+    public const STATUS_FAILED    = 2;
+    public const STATUS_UNCERTAIN = 3; // o OpenWA não sabe se saiu: não reenvia sozinho
+    public const STATUS_SENDING   = 4; // linha reservada por um processo que está enviando
 
     public const MAX_ATTEMPTS = 5;
+
+    /** Depois disso, uma linha "enviando" é considerada abandonada e volta a pendente. */
+    public const SENDING_STALE_MINUTES = 10;
+
+    public const RESULT_SENT      = 'sent';
+    public const RESULT_RETRY     = 'retry';
+    public const RESULT_UNCERTAIN = 'uncertain';
+    public const RESULT_FAILED    = 'failed';
 
     public static function getTable($classname = null)
     {
@@ -335,11 +345,24 @@ class PluginOpenwanotifyNotifier extends CommonDBTM
         $sent = 0;
         $fail = 0;
         foreach ($rows as $row) {
-            $error = null;
-            $ok = self::send($row['recipient'], (string) $row['message'], $cfg, $error);
+            // Reserva a linha: se outro processo (envio imediato, tarefa automática ou o botão
+            // "Processar pendentes") já a pegou, pula. Evita enviar a mesma mensagem duas vezes.
+            $DB->update(self::QUEUE_TABLE, [
+                'status'    => self::STATUS_SENDING,
+                'date_send' => date('Y-m-d H:i:s'),
+            ], [
+                'id'     => $row['id'],
+                'status' => self::STATUS_PENDING,
+            ]);
+            if ($DB->affectedRows() < 1) {
+                continue;
+            }
+
+            $error    = null;
+            $result   = self::deliver($row['recipient'], (string) $row['message'], $cfg, self::idempotencyKey($row), $error);
             $attempts = (int) $row['attempts'] + 1;
 
-            if ($ok) {
+            if ($result === self::RESULT_SENT) {
                 $sent++;
                 $DB->update(self::QUEUE_TABLE, [
                     'status'     => self::STATUS_SENT,
@@ -347,23 +370,55 @@ class PluginOpenwanotifyNotifier extends CommonDBTM
                     'last_error' => null,
                     'date_send'  => date('Y-m-d H:i:s'),
                 ], ['id' => $row['id']]);
-            } else {
-                $fail++;
-                $DB->update(self::QUEUE_TABLE, [
-                    'status'     => $attempts >= self::MAX_ATTEMPTS ? self::STATUS_FAILED : self::STATUS_PENDING,
-                    'attempts'   => $attempts,
-                    'last_error' => self::dbv(mb_substr((string) $error, 0, 2000)),
-                ], ['id' => $row['id']]);
-                self::log("Falha ao enviar para {$row['recipient']}: $error");
+                continue;
             }
+
+            $fail++;
+            if ($result === self::RESULT_UNCERTAIN) {
+                $status = self::STATUS_UNCERTAIN;
+            } elseif ($result === self::RESULT_FAILED || $attempts >= self::MAX_ATTEMPTS) {
+                $status = self::STATUS_FAILED;
+            } else {
+                $status = self::STATUS_PENDING;
+            }
+            $DB->update(self::QUEUE_TABLE, [
+                'status'     => $status,
+                'attempts'   => $attempts,
+                'last_error' => self::dbv(mb_substr((string) $error, 0, 2000)),
+            ], ['id' => $row['id']]);
+            self::log("Envio para {$row['recipient']} ($result): $error");
         }
         return [$sent, $fail];
     }
 
     /**
-     * Envia uma mensagem de texto pelo OpenWA.
+     * Chave estável por linha da fila. Com ela, o OpenWA devolve a resposta do primeiro envio
+     * em vez de mandar a mensagem de novo quando o plugin tenta outra vez (Idempotency-Key).
+     */
+    public static function idempotencyKey(array $row): string
+    {
+        global $CFG_GLPI;
+        $site = substr(md5((string) ($CFG_GLPI['url_base'] ?? '')), 0, 8);
+        $ts   = strtotime((string) ($row['date_creation'] ?? '')) ?: 0;
+        return "glpi-openwanotify-{$site}-{$row['id']}-{$ts}";
+    }
+
+    /**
+     * Envia uma mensagem de texto (usado pelo botão de teste).
      */
     public static function send(string $to, string $message, array $cfg, ?string &$error = null): bool
+    {
+        return self::deliver($to, $message, $cfg, null, $error) === self::RESULT_SENT;
+    }
+
+    /**
+     * Envia uma mensagem pelo OpenWA e classifica o resultado:
+     *  - sent:      o OpenWA aceitou (2xx), inclusive a resposta repetida de um envio anterior;
+     *  - uncertain: o OpenWA diz que a mensagem pode ter saído (não reenviar sozinho);
+     *  - failed:    erro que não se resolve tentando de novo;
+     *  - retry:     o resto (fora do ar, tempo esgotado, sessão desconectada...).
+     */
+    public static function deliver(string $to, string $message, array $cfg, ?string $idempotencyKey, ?string &$error = null): string
     {
         $path = str_replace('{session}', rawurlencode((string) ($cfg['session_id'] ?? 'default')), (string) $cfg['endpoint_path']);
         $url  = rtrim((string) $cfg['base_url'], '/') . '/' . ltrim($path, '/');
@@ -385,6 +440,9 @@ class PluginOpenwanotifyNotifier extends CommonDBTM
         if ($cfg['api_key'] !== '' && $cfg['api_key_header'] !== '') {
             $headers[] = $cfg['api_key_header'] . ': ' . $cfg['api_key'];
         }
+        if ($idempotencyKey !== null && $idempotencyKey !== '') {
+            $headers[] = 'Idempotency-Key: ' . $idempotencyKey;
+        }
 
         $ch = curl_init($url);
         curl_setopt_array($ch, [
@@ -397,25 +455,50 @@ class PluginOpenwanotifyNotifier extends CommonDBTM
             CURLOPT_SSL_VERIFYPEER => !empty($cfg['verify_ssl']),
             CURLOPT_SSL_VERIFYHOST => !empty($cfg['verify_ssl']) ? 2 : 0,
         ]);
-        $body = curl_exec($ch);
-        $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
-        $err  = curl_error($ch);
+        $body    = curl_exec($ch);
+        $code    = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        $errno   = curl_errno($ch);
+        $err     = curl_error($ch);
+        $started = (float) curl_getinfo($ch, CURLINFO_PRETRANSFER_TIME) > 0;
         curl_close($ch);
 
         if ($body === false) {
-            $error = 'cURL: ' . $err;
-            return false;
+            if ($errno === CURLE_OPERATION_TIMEDOUT && $started) {
+                // O pedido chegou ao OpenWA, mas a resposta não veio a tempo: a mensagem pode ter saído.
+                // A nova tentativa usa a mesma Idempotency-Key, então o OpenWA não envia de novo.
+                $error = 'Tempo esgotado esperando o OpenWA (a mensagem pode ter saído; '
+                    . 'a nova tentativa não duplica): ' . $err;
+            } else {
+                $error = 'cURL: ' . $err;
+            }
+            return self::RESULT_RETRY;
         }
-        if ($code < 200 || $code >= 300) {
-            $error = "HTTP $code: " . mb_substr((string) $body, 0, 500);
-            return false;
+
+        if ($code >= 200 && $code < 300) {
+            $json = json_decode((string) $body, true);
+            if (is_array($json) && array_key_exists('success', $json) && $json['success'] === false) {
+                $error = 'OpenWA: ' . mb_substr((string) $body, 0, 500);
+                return self::RESULT_RETRY;
+            }
+            return self::RESULT_SENT;
         }
-        $json = json_decode((string) $body, true);
-        if (is_array($json) && array_key_exists('success', $json) && $json['success'] === false) {
-            $error = 'OpenWA: ' . mb_substr((string) $body, 0, 500);
-            return false;
+
+        $error = "HTTP $code: " . mb_substr((string) $body, 0, 500);
+        $json  = json_decode((string) $body, true);
+        $apiCode = is_array($json) ? (string) ($json['code'] ?? '') : '';
+        $text    = strtolower((string) $body);
+
+        if ($apiCode === 'IDEMPOTENCY_OUTCOME_UNKNOWN'
+            || str_contains($text, 'may or may not have been sent')
+            || str_contains($text, 'may have sent the message')
+        ) {
+            return self::RESULT_UNCERTAIN;
         }
-        return true;
+        if ($apiCode === 'IDEMPOTENCY_KEY_REUSED') {
+            return self::RESULT_FAILED;
+        }
+        // IDEMPOTENCY_KEY_IN_PROGRESS, 429 (cadência), sessão não pronta, 5xx, 4xx de configuração...
+        return self::RESULT_RETRY;
     }
 
     /* =====================================================================
@@ -440,6 +523,13 @@ class PluginOpenwanotifyNotifier extends CommonDBTM
         $DB->delete(self::QUEUE_TABLE, [
             'status'        => self::STATUS_SENT,
             'date_creation' => ['<', date('Y-m-d H:i:s', strtotime('-30 days'))],
+        ]);
+
+        // Linhas presas em "enviando" (processo interrompido) voltam para a fila.
+        // É seguro: o reenvio usa a mesma Idempotency-Key.
+        $DB->update(self::QUEUE_TABLE, ['status' => self::STATUS_PENDING], [
+            'status'    => self::STATUS_SENDING,
+            'date_send' => ['<', date('Y-m-d H:i:s', strtotime('-' . self::SENDING_STALE_MINUTES . ' minutes'))],
         ]);
 
         [$sent, $fail] = self::processQueue($cfg, [], 100);

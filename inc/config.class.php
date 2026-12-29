@@ -30,7 +30,7 @@ class PluginOpenwanotifyConfig extends CommonDBTM
             'api_key_header'           => 'X-API-Key',
             'api_key'                  => '',
             'payload_format'           => 'openwa', // openwa (chatId/text) | wa_automate (args) | flat
-            'timeout'                  => '10',
+            'timeout'                  => '30',
             'verify_ssl'               => '1',
 
             // Números

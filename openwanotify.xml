@@ -22,6 +22,7 @@ Features:
 - Extra recipients: fixed numbers or WhatsApp group IDs (`...@g.us`).
 - Editable message templates with variables (`{id}`, `{title}`, `{content}`, `{requester}`, `{url}`...).
 - Send queue with automatic retries (automatic action), so tickets are never blocked when the gateway is down.
+- No duplicate messages on retries: every send carries an `Idempotency-Key`.
 - API key stored encrypted with the GLPI key.
 - Test message button, queue counters and last errors on the configuration page.
 
@@ -39,6 +40,7 @@ Recursos:
 - Destinatários extras: números fixos ou grupos do WhatsApp (`...@g.us`).
 - Modelos de mensagem editáveis com variáveis (`{id}`, `{title}`, `{content}`, `{requester}`, `{url}`...).
 - Fila de envio com novas tentativas pela ação automática: o chamado nunca trava se o gateway estiver fora do ar.
+- Sem mensagens duplicadas nas novas tentativas: cada envio leva uma `Idempotency-Key`.
 - Chave da API guardada criptografada com a chave do GLPI.
 - Botão de envio de teste, contador da fila e últimos erros na tela de configuração.
 ]]></pt>
@@ -53,6 +55,11 @@ Recursos:
       <author>maikonascimento</author>
    </authors>
    <versions>
+      <version>
+         <num>1.3.0</num>
+         <compatibility>~10.0.0</compatibility>
+         <download_url>https://github.com/maikonascimento/glpi-openwa-notify/releases/download/v1.3.0/openwanotify-1.3.0.tar.bz2</download_url>
+      </version>
       <version>
          <num>1.2.0</num>
          <compatibility>~10.0.0</compatibility>

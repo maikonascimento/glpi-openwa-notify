@@ -14,7 +14,7 @@ Software livre, sob a licença **GPLv3 ou posterior**. Use, modifique e distribu
 - Telefone obtido do cadastro do usuário no GLPI (Celular, Telefone ou Telefone 2), com DDI automático.
 - Destinatários extras: números fixos ou grupos do WhatsApp (`...@g.us`).
 - Modelos de mensagem editáveis, com variáveis (`{id}`, `{title}`, `{url}` etc.) e formatação do WhatsApp (`*negrito*`).
-- **Fila com novas tentativas**: se o OpenWA estiver fora do ar, o chamado é aberto normalmente e a tarefa automática reenvia depois (até 5 tentativas).
+- **Fila com novas tentativas**: se o OpenWA estiver fora do ar, o chamado é aberto normalmente e a tarefa automática reenvia depois (até 5 tentativas), **sem duplicar mensagens**: cada envio leva uma `Idempotency-Key`.
 - Chave da API guardada **criptografada** com a chave do GLPI.
 - Botão de **envio de teste**, contador da fila e últimos erros na própria tela de configuração.
 - Log em `files/_log/openwanotify.log`.

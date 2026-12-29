@@ -83,7 +83,7 @@ Html::header('OpenWA Notify', $_SERVER['PHP_SELF'], 'config', 'plugins');
 
 // Estatística da fila
 global $DB;
-$stats = [0 => 0, 1 => 0, 2 => 0];
+$stats = [0 => 0, 1 => 0, 2 => 0, 3 => 0, 4 => 0];
 foreach ($DB->request([
     'SELECT' => ['status', 'COUNT' => 'id AS total'],
     'FROM'   => PluginOpenwanotifyNotifier::QUEUE_TABLE,
@@ -153,7 +153,7 @@ echo "<table class='tab_cadre_fixe'>";
 echo "<tr><th colspan='2'>Teste e fila</th></tr>";
 echo "<tr class='tab_bg_1'><td style='width:35%'>Número para teste</td><td><input type='text' class='form-control' name='test_number' placeholder='92999999999'> "
     . "<button type='submit' name='test' value='1' class='btn btn-secondary mt-1'>Enviar teste</button></td></tr>";
-echo "<tr class='tab_bg_1'><td>Fila</td><td>Pendentes: <b>{$stats[0]}</b> · Enviadas: <b>{$stats[1]}</b> · Falharam: <b>{$stats[2]}</b> "
+echo "<tr class='tab_bg_1'><td>Fila<br><small>Incertas: o OpenWA não sabe se a mensagem saiu. Confira no WhatsApp; elas não são reenviadas sozinhas.</small></td><td>Pendentes: <b>{$stats[0]}</b> · Enviando: <b>{$stats[4]}</b> · Enviadas: <b>{$stats[1]}</b> · Incertas: <b>{$stats[3]}</b> · Falharam: <b>{$stats[2]}</b> "
     . "<button type='submit' name='flush' value='1' class='btn btn-secondary ms-2'>Processar pendentes agora</button></td></tr>";
 foreach ($lastErrors as $r) {
     echo "<tr class='tab_bg_2'><td><small>#{$r['id']} {$e($r['recipient'])} ({$e($r['date_creation'])})</small></td><td><small>{$e($r['last_error'])}</small></td></tr>";
