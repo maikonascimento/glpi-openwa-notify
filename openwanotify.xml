@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<root>
+   <name>OpenWA Notify</name>
+   <key>openwanotify</key>
+   <state>stable</state>
+   <logo>https://raw.githubusercontent.com/maikonascimento/glpi-openwa-notify/main/docs/img/logo.png</logo>
+   <description>
+      <short>
+         <en>Sends WhatsApp notifications through a self-hosted OpenWA gateway when a ticket is opened or a new followup is added.</en>
+         <pt>Envia notificações por WhatsApp, via gateway OpenWA auto-hospedado, quando um chamado é aberto ou recebe um novo acompanhamento.</pt>
+      </short>
+      <long>
+         <en><![CDATA[
+Sends **WhatsApp** messages through a self-hosted [OpenWA](https://github.com/rmyndharis/OpenWA) gateway when:
+
+- a **ticket is opened**: notifies requesters, assigned technicians and groups, and extra recipients (including WhatsApp groups);
+- a **followup is added**: notifies the same people, skips the author, and never sends private followups to the requester.
+
+Features:
+
+- Phone numbers taken from the GLPI user profile (Mobile, Phone or Phone 2), with automatic country code.
+- Extra recipients: fixed numbers or WhatsApp group IDs (`...@g.us`).
+- Editable message templates with variables (`{id}`, `{title}`, `{content}`, `{requester}`, `{url}`...).
+- Send queue with automatic retries (automatic action), so tickets are never blocked when the gateway is down.
+- API key stored encrypted with the GLPI key.
+- Test message button, queue counters and last errors on the configuration page.
+
+Note: the user interface is currently in Brazilian Portuguese only.
+]]></en>
+         <pt><![CDATA[
+Envia mensagens de **WhatsApp** pelo gateway auto-hospedado [OpenWA](https://github.com/rmyndharis/OpenWA) quando:
+
+- um **chamado é aberto**: avisa solicitantes, técnicos e grupos atribuídos e destinatários extras (inclusive grupos do WhatsApp);
+- um **acompanhamento é adicionado**: avisa as mesmas pessoas, não envia para quem escreveu e não expõe acompanhamentos privados ao solicitante.
+
+Recursos:
+
+- Telefone obtido do cadastro do usuário no GLPI (Celular, Telefone ou Telefone 2), com DDI automático.
+- Destinatários extras: números fixos ou grupos do WhatsApp (`...@g.us`).
+- Modelos de mensagem editáveis com variáveis (`{id}`, `{title}`, `{content}`, `{requester}`, `{url}`...).
+- Fila de envio com novas tentativas pela ação automática: o chamado nunca trava se o gateway estiver fora do ar.
+- Chave da API guardada criptografada com a chave do GLPI.
+- Botão de envio de teste, contador da fila e últimos erros na tela de configuração.
+]]></pt>
+      </long>
+   </description>
+   <homepage>https://github.com/maikonascimento/glpi-openwa-notify</homepage>
+   <download>https://github.com/maikonascimento/glpi-openwa-notify/releases</download>
+   <issues>https://github.com/maikonascimento/glpi-openwa-notify/issues</issues>
+   <readme>https://github.com/maikonascimento/glpi-openwa-notify/blob/main/README.md</readme>
+   <changelog>https://github.com/maikonascimento/glpi-openwa-notify/blob/main/CHANGELOG.md</changelog>
+   <authors>
+      <author>maikonascimento</author>
+   </authors>
+   <versions>
+      <version>
+         <num>1.2.0</num>
+         <compatibility>~10.0.0</compatibility>
+         <download_url>https://github.com/maikonascimento/glpi-openwa-notify/releases/download/v1.2.0/openwanotify-1.2.0.tar.bz2</download_url>
+      </version>
+   </versions>
+   <langs>
+      <lang>pt_BR</lang>
+   </langs>
+   <license>GPL v3+</license>
+   <tags>
+      <en>
+         <tag>whatsapp</tag>
+         <tag>notification</tag>
+         <tag>ticket</tag>
+         <tag>followup</tag>
+         <tag>openwa</tag>
+      </en>
+      <pt>
+         <tag>whatsapp</tag>
+         <tag>notificação</tag>
+         <tag>chamado</tag>
+         <tag>acompanhamento</tag>
+         <tag>openwa</tag>
+      </pt>
+   </tags>
+   <screenshots>
+      <screenshot>https://raw.githubusercontent.com/maikonascimento/glpi-openwa-notify/main/docs/img/00-visao-geral.png</screenshot>
+      <screenshot>https://raw.githubusercontent.com/maikonascimento/glpi-openwa-notify/main/docs/img/01-conexao.png</screenshot>
+      <screenshot>https://raw.githubusercontent.com/maikonascimento/glpi-openwa-notify/main/docs/img/02-abertura-chamado.png</screenshot>
+      <screenshot>https://raw.githubusercontent.com/maikonascimento/glpi-openwa-notify/main/docs/img/03-acompanhamento.png</screenshot>
+      <screenshot>https://raw.githubusercontent.com/maikonascimento/glpi-openwa-notify/main/docs/img/04-comportamento-teste-fila.png</screenshot>
+   </screenshots>
+</root>
